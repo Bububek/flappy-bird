@@ -1,0 +1,118 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+    <title>Flappy Bird</title>
+    <style>
+        * { margin: 0; padding: 0; user-select: none; -webkit-tap-highlight-color: transparent; }
+        body { background: #1a1a2e; min-height: 100vh; display: flex; justify-content: center; align-items: center; font-family: monospace; }
+        canvas { display: block; margin: 0 auto; box-shadow: 0 10px 40px rgba(0,0,0,0.5); border-radius: 12px; cursor: pointer; }
+        .info { text-align: center; color: white; margin-top: 15px; font-size: 14px; position: absolute; bottom: 20px; left: 0; right: 0; }
+    </style>
+</head>
+<body>
+<div>
+    <canvas id="gameCanvas" width="400" height="600"></canvas>
+    <div class="info">⬆️ КЛИК / ТАП — ВЗЛЕТЕТЬ ⬆️</div>
+</div>
+<script>
+    const canvas = document.getElementById('gameCanvas');
+    const ctx = canvas.getContext('2d');
+    let score = 0, gameRunning = true;
+    let bird = { x: 80, y: 300, vy: 0, radius: 12 };
+    let pipes = [];
+    const PIPE_W = 55, PIPE_GAP = 130, PIPE_SPACING = 170;
+    let gravity = 0.22, jumpPower = -5.2;
+    
+    function createPipe() {
+        const minH = 70, maxH = canvas.height - PIPE_GAP - minH;
+        const topH = Math.floor(Math.random() * (maxH - minH + 1) + minH);
+        return { x: canvas.width, topH: topH, bottomY: topH + PIPE_GAP, counted: false };
+    }
+    
+    function initGame() {
+        bird = { x: 80, y: canvas.height/2, vy: 0, radius: 12 };
+        pipes = [];
+        for(let i = 0; i < 3; i++) { let p = createPipe(); p.x = canvas.width + i * PIPE_SPACING; pipes.push(p); }
+        score = 0;
+        gameRunning = true;
+    }
+    
+    function checkCollision() {
+        if(bird.y - bird.radius <= 0 || bird.y + bird.radius >= canvas.height) return true;
+        for(let pipe of pipes) {
+            if(bird.x + bird.radius > pipe.x && bird.x - bird.radius < pipe.x + PIPE_W) {
+                if(bird.y - bird.radius < pipe.topH || bird.y + bird.radius > pipe.bottomY) return true;
+            }
+        }
+        return false;
+    }
+    
+    function update() {
+        if(!gameRunning) return;
+        bird.vy += gravity;
+        bird.y += bird.vy;
+        for(let i = 0; i < pipes.length; i++) {
+            pipes[i].x -= 2.3;
+            if(!pipes[i].counted && pipes[i].x + PIPE_W < bird.x) { pipes[i].counted = true; score++; }
+        }
+        pipes = pipes.filter(p => p.x + PIPE_W > 0);
+        if(pipes.length === 0 || pipes[pipes.length-1].x <= canvas.width - PIPE_SPACING) pipes.push(createPipe());
+        if(checkCollision()) gameRunning = false;
+    }
+    
+    function drawBackground() {
+        const grad = ctx.createLinearGradient(0, 0, 0, canvas.height);
+        grad.addColorStop(0, '#4ec0ca'); grad.addColorStop(1, '#2c3e50');
+        ctx.fillStyle = grad; ctx.fillRect(0, 0, canvas.width, canvas.height);
+        ctx.fillStyle = 'rgba(255,255,240,0.8)';
+        ctx.beginPath(); ctx.ellipse(70, 80, 35, 30, 0, 0, Math.PI*2); ctx.ellipse(110, 70, 40, 32, 0, 0, Math.PI*2); ctx.ellipse(150, 85, 30, 28, 0, 0, Math.PI*2); ctx.fill();
+        ctx.beginPath(); ctx.ellipse(310, 140, 45, 38, 0, 0, Math.PI*2); ctx.ellipse(350, 130, 35, 32, 0, 0, Math.PI*2); ctx.fill();
+    }
+    
+    function drawPipes() {
+        for(let pipe of pipes) {
+            ctx.fillStyle = '#2ecc71'; ctx.fillRect(pipe.x, 0, PIPE_W, pipe.topH);
+            ctx.fillStyle = '#27ae60'; ctx.fillRect(pipe.x - 5, pipe.topH - 35, PIPE_W + 10, 35); ctx.fillRect(pipe.x, pipe.topH - 35, PIPE_W, 35);
+            ctx.fillStyle = '#2ecc71'; ctx.fillRect(pipe.x, pipe.bottomY, PIPE_W, canvas.height - pipe.bottomY);
+            ctx.fillStyle = '#27ae60'; ctx.fillRect(pipe.x - 5, pipe.bottomY, PIPE_W + 10, 35); ctx.fillRect(pipe.x, pipe.bottomY, PIPE_W, 35);
+        }
+    }
+    
+    function drawBird() {
+        let angle = Math.min(Math.max(bird.vy * 2.5, -30), 45);
+        ctx.save(); ctx.translate(bird.x, bird.y); ctx.rotate(angle * Math.PI / 180);
+        ctx.fillStyle = '#f1c40f'; ctx.beginPath(); ctx.ellipse(0, 0, bird.radius, bird.radius * 0.9, 0, 0, Math.PI*2); ctx.fill();
+        ctx.fillStyle = 'white'; ctx.beginPath(); ctx.arc(5, -4, 4, 0, Math.PI*2); ctx.fill();
+        ctx.fillStyle = '#2c3e50'; ctx.beginPath(); ctx.arc(6, -4, 2, 0, Math.PI*2); ctx.fill();
+        ctx.fillStyle = '#e67e22'; ctx.beginPath(); ctx.moveTo(10, -2); ctx.lineTo(18, 0); ctx.lineTo(10, 3); ctx.fill();
+        ctx.fillStyle = '#d35400'; ctx.beginPath(); ctx.moveTo(-5, -12); ctx.lineTo(0, -18); ctx.lineTo(5, -12); ctx.fill();
+        ctx.restore();
+    }
+    
+    function drawGround() {
+        ctx.fillStyle = '#8e44ad'; ctx.fillRect(0, canvas.height - 15, canvas.width, 15);
+        ctx.fillStyle = '#5b2c6f'; ctx.fillRect(0, canvas.height - 12, canvas.width, 5);
+        ctx.fillStyle = '#2ecc71'; for(let i = 0; i < 15; i++) ctx.fillRect(i * 30, canvas.height - 17, 3, 8);
+    }
+    
+    function drawScore() { ctx.font = 'bold 36px monospace'; ctx.fillStyle = 'white'; ctx.fillText(score, canvas.width/2 - 15, 60); }
+    function drawGameOver() {
+        if(!gameRunning) {
+            ctx.fillStyle = 'rgba(0,0,0,0.75)'; ctx.fillRect(0, 0, canvas.width, canvas.height);
+            ctx.font = 'bold 32px monospace'; ctx.fillStyle = '#e74c3c'; ctx.fillText('GAME OVER', canvas.width/2 - 100, canvas.height/2 - 40);
+            ctx.font = '24px monospace'; ctx.fillStyle = 'white'; ctx.fillText('Счёт: ' + score, canvas.width/2 - 45, canvas.height/2 + 10);
+            ctx.font = '16px monospace'; ctx.fillStyle = '#f1c40f'; ctx.fillText('Кликни чтобы начать', canvas.width/2 - 95, canvas.height/2 + 70);
+        }
+    }
+    function draw() { drawBackground(); drawPipes(); drawBird(); drawGround(); drawScore(); drawGameOver(); }
+    function jump() { if(!gameRunning) initGame(); else { bird.vy = jumpPower; if(navigator.vibrate) navigator.vibrate(30); } }
+    canvas.addEventListener('click', () => jump());
+    canvas.addEventListener('touchstart', (e) => { e.preventDefault(); jump(); });
+    initGame();
+    function gameLoop() { update(); draw(); requestAnimationFrame(gameLoop); }
+    gameLoop();
+</script>
+</body>
+</html>
